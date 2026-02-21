@@ -1,0 +1,16 @@
+{
+	"package": "com.buuz135.oo_ee_a_e_a.mixin",
+	"required": true,
+	"refmap": "mixins.oo_ee_a_e_a.refmap.json",
+	"target": "@env(DEFAULT)",
+	"minVersion": "0.8.5",
+	"compatibilityLevel": "JAVA_8",
+	"mixins": [],
+	"server": [],
+	"client": [
+		"RenderLivingBaseMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

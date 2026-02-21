@@ -1,58 +1,78 @@
 package com.buuz135.oo_ee_a_e_a;
 
-import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.phys.AABB;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import org.slf4j.Logger;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.passive.EntityOcelot;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.SoundCategory;
+import net.minecraft.util.SoundEvent;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegistryEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
 
+import java.util.List;
 
-@Mod(Oo_ee_a_e_a.MODID)
+@Mod(
+        modid = Tags.MOD_ID,
+        name = Tags.MOD_NAME,
+        version = Tags.VERSION,
+        dependencies = "required-after:mixinbooter@[8.0,)",
+        customProperties = {
+                @Mod.CustomProperty(k = "license", v = "MIT"),
+                @Mod.CustomProperty(k = "issueTrackerUrl", v = "https://github.com/RuiXuqi/OO-EE-A-E-A/issues")
+        }
+)
 public class Oo_ee_a_e_a {
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) {
+        MinecraftForge.EVENT_BUS.register(this);
+    }
 
-    public static final String MODID = "oo_ee_a_e_a";
-    private static final Logger LOGGER = LogUtils.getLogger();
+    public static SoundEvent FAST;
+    public static SoundEvent SLOW;
 
-    public static DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
-    public static DeferredHolder<SoundEvent, SoundEvent> FAST = SOUNDS.register("oo_ee_a_e_a_fast", (rl) -> SoundEvent.createFixedRangeEvent(rl, 15));
-    public static DeferredHolder<SoundEvent, SoundEvent> SLOW = SOUNDS.register("oo_ee_a_e_a_slow", (rl) -> SoundEvent.createFixedRangeEvent(rl, 15));
+    static {
+        ResourceLocation fastLocation = new ResourceLocation(Tags.MOD_ID, "oo_ee_a_e_a_fast");
+        FAST = new SoundEvent(fastLocation).setRegistryName(fastLocation);
+        ResourceLocation slowLocation = new ResourceLocation(Tags.MOD_ID, "oo_ee_a_e_a_slow");
+        SLOW = new SoundEvent(slowLocation).setRegistryName(slowLocation);
+    }
 
-
-    public Oo_ee_a_e_a(IEventBus modEventBus, ModContainer modContainer) {
-        SOUNDS.register(modEventBus);
-
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-        NeoForge.EVENT_BUS.register(this);
-
+    @SubscribeEvent
+    public void registerSounds(RegistryEvent.Register<SoundEvent> event) {
+        event.getRegistry().registerAll(FAST, SLOW);
     }
 
     public static long lastSpin = -1;
     public static boolean fast = true;
 
     @SubscribeEvent
-    public void clientTickEvent(ClientTickEvent.Pre event) {
-        var level = Minecraft.getInstance().level;
-        if (Minecraft.getInstance().isPaused() || level == null) return;
+    public void clientTickEvent(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) return;
+        final Minecraft mc = Minecraft.getMinecraft();
+        final WorldClient level = mc.world;
+        if (mc.isGamePaused() || level == null) return;
+        final long gameTime = level.getTotalWorldTime();
         if (lastSpin == -1) {
-            lastSpin = level.getGameTime();
+            lastSpin = gameTime;
         }
-        if (level.getGameTime() > lastSpin + Config.COOLDOWN_BETWEEN_SPINS.getAsInt()*20 && level.random.nextFloat() < 0.05) {
-            lastSpin = level.getGameTime();
-            fast = level.random.nextBoolean();
-            var entities = level.getEntitiesOfClass(Cat.class, new AABB(Minecraft.getInstance().player.blockPosition()).inflate(32));
-            entities.forEach(cat -> level.playLocalSound(cat, fast ? FAST.get() : SLOW.get(), SoundSource.NEUTRAL, 1,1));
+        if (gameTime > lastSpin + ModConfig.cooldownBetweenSpins * 20L && level.rand.nextFloat() < 0.05) {
+            lastSpin = gameTime;
+            fast = level.rand.nextBoolean();
+            List<EntityOcelot> entities = level.getEntitiesWithinAABB(EntityOcelot.class, new AxisAlignedBB(mc.player.getPosition()).grow(32));
+            entities.forEach(cat -> level.playSound(cat.getPosition(), fast ? FAST : SLOW, SoundCategory.NEUTRAL, 1,1, false));
+        }
+    }
+
+    public static void rotateCat(Entity entity, float partialTick) {
+        if (entity.world.getTotalWorldTime() - Oo_ee_a_e_a.lastSpin < 2 * 20) {
+            GlStateManager.rotate((float) Math.toDegrees(entity.world.getTotalWorldTime() % (Oo_ee_a_e_a.fast ? 90 : 180) + partialTick), 0, 1, 0);
         }
     }
 }
